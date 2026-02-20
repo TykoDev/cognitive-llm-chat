@@ -41,6 +41,11 @@ agent prompts.
 - **Long-term Memory:** Explores Retrieval-Augmented Generation (RAG) using
   PostgreSQL and `pgvector`.
 
+## Sources
+[Recursive Language Models](https://arxiv.org/abs/2512.24601)
+[Scaling Latent Reasoning via Looped Language Models](https://arxiv.org/abs/2510.25741)
+[Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)
+
 ## Getting Started
 
 If you want to poke around and try it locally, you can get up and running using

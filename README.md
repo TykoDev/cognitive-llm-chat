@@ -42,9 +42,9 @@ agent prompts.
   PostgreSQL and `pgvector`.
 
 ## Sources
-![Recursive Language Models](https://arxiv.org/abs/2512.24601)
-![Scaling Latent Reasoning via Looped Language Models](https://arxiv.org/abs/2510.25741)
-![Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)
+[Recursive Language Models](https://arxiv.org/abs/2512.24601)
+[Scaling Latent Reasoning via Looped Language Models](https://arxiv.org/abs/2510.25741)
+[Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)
 
 ## Getting Started
 

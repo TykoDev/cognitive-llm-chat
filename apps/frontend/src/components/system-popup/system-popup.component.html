@@ -1,0 +1,489 @@
+<div class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm" (click)="close()">
+  <div class="bg-[--bg-secondary] w-[1180px] h-[740px] rounded-xl shadow-2xl flex overflow-hidden border border-[--border-color]" (click)="$event.stopPropagation()">
+    <div class="w-64 bg-[--sidebar-bg] border-r border-[--border-color] flex flex-col">
+      <div class="p-5 border-b border-[--border-color]">
+        <h2 class="text-xl font-bold text-[--text-primary]">System</h2>
+        <p class="text-xs text-[--text-tertiary] mt-1">Runtime configuration and status</p>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto">
+        @for (tab of tabs; track tab.id) {
+          <button
+            (click)="activeTab.set(tab.id)"
+            class="w-full text-left px-3 py-2.5 rounded-lg transition-colors flex items-center gap-3"
+            [class.bg-[--accent-color]]="activeTab() === tab.id"
+            [class.text-white]="activeTab() === tab.id"
+            [class.text-[--text-secondary]]="activeTab() !== tab.id"
+            [class.hover:bg-[--subtle-bg]]="activeTab() !== tab.id"
+          >
+            <i [class]="tab.icon"></i>
+            <span class="font-medium">{{ tab.label }}</span>
+          </button>
+        }
+      </nav>
+
+      <div class="p-4 border-t border-[--border-color] text-xs text-[--text-tertiary]">v3.5.0-beta</div>
+    </div>
+
+    <div class="flex-1 flex flex-col bg-[--body-bg]">
+      <div class="h-16 border-b border-[--border-color] flex items-center justify-between px-6 bg-[--bg-secondary]">
+        <h3 class="text-lg font-semibold text-[--text-primary]">{{ getActiveTabLabel() }}</h3>
+        <div class="flex items-center gap-2">
+          <button
+            (click)="refreshData()"
+            class="text-xs px-3 py-1.5 rounded border border-[--border-color] text-[--text-secondary] hover:bg-[--subtle-bg]"
+          >
+            Refresh
+          </button>
+          <button (click)="close()" class="text-[--text-tertiary] hover:text-[--text-primary] transition-colors p-2 rounded-lg hover:bg-[--subtle-bg]">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6">
+        @if (isLoading()) {
+          <div class="flex justify-center items-center h-full">
+            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-[--accent-color]"></div>
+          </div>
+        } @else {
+          @if (error()) {
+            <div class="mb-4 text-sm text-amber-300 bg-amber-500/10 border border-amber-400/30 rounded-md px-3 py-2">{{ error() }}</div>
+          }
+
+          @if (activeTab() === 'system') {
+            <div class="space-y-4">
+              <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-4">
+                <div class="flex flex-wrap items-center gap-3 text-xs text-[--text-tertiary]">
+                  <span class="px-2 py-1 rounded border border-emerald-500/40 text-emerald-300">Healthy {{ systemHealthSummary().healthy }}/{{ systemHealthSummary().total }}</span>
+                  <span class="px-2 py-1 rounded border border-amber-500/40 text-amber-300">Degraded {{ systemHealthSummary().degraded }}</span>
+                  <span class="px-2 py-1 rounded border border-rose-500/40 text-rose-300">Down {{ systemHealthSummary().down }}</span>
+                  <span>Last check {{ formatDate(systemOverview()?.checkedAt) }}</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                @for (service of systemCards(); track service.id) {
+                  <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-4">
+                    <div class="flex items-center justify-between mb-2">
+                      <div>
+                        <div class="font-semibold text-[--text-primary]">{{ service.title }}</div>
+                        <div class="text-xs text-[--text-tertiary]">{{ service.subtitle }}</div>
+                      </div>
+                      <span class="text-[10px] uppercase px-2 py-0.5 rounded-full" [class]="statusClass(service.status)">{{ service.status }}</span>
+                    </div>
+                    <div class="text-sm text-[--text-secondary]">{{ service.details }}</div>
+                    <div class="text-xs text-[--text-tertiary] mt-2">
+                      Checked {{ formatDate(service.checkedAt) }}
+                      @if (service.latencyMs) {
+                        <span>• {{ service.latencyMs | number:'1.0-0' }} ms</span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- Terminal-styled activity log -->
+              <div class="bg-[#0d1117] border border-[--border-color] rounded-lg overflow-hidden">
+                <div class="flex items-center justify-between px-3 py-1.5 bg-[#161b22] border-b border-[--border-color]">
+                  <span class="text-xs font-medium text-[#8b949e]" style="font-family:'JetBrains Mono',Consolas,monospace">Activity Log</span>
+                  <button (click)="clearLogs()" class="text-[10px] text-[#8b949e] hover:text-white px-1.5 py-0.5 rounded border border-[#30363d] hover:border-[#8b949e] transition-colors">Clear</button>
+                </div>
+                <div class="p-2 max-h-[180px] overflow-y-auto" style="font-family:'JetBrains Mono',Consolas,monospace">
+                  @if (systemLogs().length === 0) {
+                    <div class="text-xs text-[#484f58] px-1">No activity yet…</div>
+                  }
+                  @for (log of systemLogs(); track $index) {
+                    <div class="text-[11px] leading-5 px-1 flex gap-2"
+                      [class.text-emerald-400]="log.level === 'info'"
+                      [class.text-amber-400]="log.level === 'warn'"
+                      [class.text-rose-400]="log.level === 'error'">
+                      <span class="text-[#484f58] shrink-0">{{ log.timestamp | date:'HH:mm:ss' }}</span>
+                      <span class="uppercase text-[10px] w-10 shrink-0">{{ log.level }}</span>
+                      <span>{{ log.message }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+
+          @if (activeTab() === 'providers') {
+            <div class="space-y-2">
+              @for (provider of providers(); track provider.id) {
+                <div class="bg-[--card-bg] border border-[--border-color] rounded-lg overflow-hidden transition-all">
+                  <!-- Collapsed header — always visible -->
+                  <button
+                    (click)="toggleProviderExpand(provider.id)"
+                    class="w-full flex items-center justify-between px-4 py-3 hover:bg-[--subtle-bg] transition-colors"
+                  >
+                    <div class="flex items-center gap-3">
+                      <svg
+                        class="w-4 h-4 text-[--text-tertiary] transition-transform duration-200"
+                        [class.rotate-90]="expandedProviders().has(provider.id)"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                      ><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                      <div class="text-left">
+                        <div class="font-semibold text-sm text-[--text-primary]">{{ provider.label }}</div>
+                        <div class="text-[10px] text-[--text-tertiary]">{{ provider.id }}</div>
+                      </div>
+                    </div>
+                    <span class="text-[10px] uppercase px-2 py-0.5 rounded-full" [class]="statusClass(provider.status)">{{ provider.status }}</span>
+                  </button>
+
+                  <!-- Expanded content -->
+                  @if (expandedProviders().has(provider.id)) {
+                    <div class="px-4 pb-4 pt-1 space-y-3 border-t border-[--border-color]/50">
+                      @if (providerDrafts()[provider.id]; as draft) {
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <label class="text-xs text-[--text-secondary]">
+                            Base URL
+                            <input [(ngModel)]="draft.baseUrl" (ngModelChange)="onProviderDraftChange(provider.id)" class="mt-1 w-full px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-sm" placeholder="https://.../v1" />
+                          </label>
+                          <label class="text-xs text-[--text-secondary]">
+                            API Key
+                            <input [(ngModel)]="draft.apiKey" (ngModelChange)="onProviderDraftChange(provider.id)" class="mt-1 w-full px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-sm" placeholder="sk-..." type="password" />
+                            <div class="mt-1 text-[10px] text-[--text-tertiary]">Saved key: {{ provider.apiKeyMasked || (provider.hasApiKey ? 'configured' : 'none') }}</div>
+                          </label>
+                          <label class="text-xs text-[--text-secondary] md:col-span-2">
+                            Notes
+                            <input [(ngModel)]="draft.notes" (ngModelChange)="onProviderDraftChange(provider.id)" class="mt-1 w-full px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-sm" placeholder="Configuration notes" />
+                          </label>
+                          <label class="text-xs text-[--text-secondary] flex items-center gap-2">
+                            <input type="checkbox" [(ngModel)]="draft.enabled" (ngModelChange)="onProviderDraftChange(provider.id)" /> Enabled
+                          </label>
+                        </div>
+
+                        @if (providerValidation()[provider.id]) {
+                          <div class="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-md px-2 py-1">
+                            {{ providerValidation()[provider.id] }}
+                          </div>
+                        }
+
+                        @if (providerTestValidation(provider.id)) {
+                          <div class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-md px-2 py-1">
+                            Test constraint: {{ providerTestValidation(provider.id) }}
+                          </div>
+                        }
+
+                        <div class="flex items-center gap-2 mt-2">
+                          <button
+                            (click)="saveProvider(provider.id)"
+                            [disabled]="providerBusy()[provider.id] === 'save' || !!providerValidation()[provider.id]"
+                            class="px-3 py-1.5 rounded text-xs bg-[--accent-color] text-white disabled:opacity-50"
+                          >Save</button>
+                          <button
+                            (click)="testProvider(provider.id)"
+                            [disabled]="providerBusy()[provider.id] === 'test' || !!providerTestValidation(provider.id)"
+                            class="px-3 py-1.5 rounded text-xs border border-[--border-color] disabled:opacity-50"
+                          >Test</button>
+                          <span class="text-xs text-[--text-tertiary]">{{ providerMessages()[provider.id] || provider.details }}</span>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          @if (activeTab() === 'models') {
+            <div class="space-y-4">
+              <div class="text-xs text-[--text-tertiary]">Core defaults are required: Chat, Reasoning, Embeddings, Memory. LoopLM and DGM have dedicated model defaults.</div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                @for (row of modelRows; track row.key) {
+                  <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-3">
+                    <div class="text-sm font-medium text-[--text-primary]">{{ row.label }}</div>
+                    <div class="text-xs text-[--text-tertiary] mb-2">{{ row.hint }}</div>
+                    <select
+                      class="w-full px-2 py-2 rounded bg-[--subtle-bg] border border-[--border-color] text-sm"
+                      [ngModel]="modelDefaults()?.[row.key]"
+                      (ngModelChange)="setModelDefault(row.key, $event)"
+                    >
+                      <option value="">Select model</option>
+                      <option [value]="disabledModelValue">Disable globally</option>
+                      @for (model of modelsForModality(row.key); track model.id) {
+                        <option [value]="model.id">{{ model.name }} ({{ model.provider }})</option>
+                      }
+                    </select>
+                    <div class="mt-1 text-[10px] text-[--text-tertiary]">Available: {{ modelsForModality(row.key).length }}</div>
+                  </div>
+                }
+              </div>
+
+              @if (modelValidation().length > 0) {
+                <div class="bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 text-xs text-rose-300 space-y-1">
+                  @for (issue of modelValidation(); track issue) {
+                    <div>• {{ issue }}</div>
+                  }
+                </div>
+              }
+
+              <div class="flex items-center gap-3">
+                <button (click)="autoFillModelDefaults()" class="px-3 py-2 text-xs rounded border border-[--border-color]">Auto-fill Missing</button>
+                <button (click)="saveModelDefaults()" [disabled]="isSaving() || modelValidation().length > 0" class="px-3 py-2 text-xs rounded bg-[--accent-color] text-white disabled:opacity-50">Save Model Defaults</button>
+                @if (modelMessage()) {
+                  <span class="text-xs text-[--text-tertiary]">{{ modelMessage() }}</span>
+                }
+              </div>
+            </div>
+          }
+
+          @if (activeTab() === 'data') {
+            <div class="space-y-4">
+              <div class="text-xs text-[--text-tertiary]">Last refresh {{ formatDate(dataStats()?.refreshedAt || dataStats()?.checkedAt) }}</div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-4">
+                  <div class="text-xs text-[--text-tertiary]">Vector Store</div>
+                  <div class="mt-1 text-lg font-semibold">{{ dataStats()?.vectorStore?.vectors || 0 }}</div>
+                  <div class="text-xs text-[--text-tertiary]">{{ dataStats()?.vectorStore?.embeddingModel || 'No embedding model' }}</div>
+                  <div class="mt-2 text-[10px] uppercase px-2 py-0.5 inline-block rounded-full" [class]="metricPillClass(dataStats()?.metricStatus?.vectorStore?.ok)">
+                    {{ dataStats()?.metricStatus?.vectorStore?.source || 'unavailable' }}
+                  </div>
+                </div>
+
+                <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-4">
+                  <div class="text-xs text-[--text-tertiary]">Database Consumption</div>
+                  <div class="mt-1 text-lg font-semibold">{{ dataStats()?.database?.sizeHuman || '0 B' }}</div>
+                  <div class="text-xs text-[--text-tertiary]">PostgreSQL {{ dataStats()?.connectivity?.postgres?.ok ? 'connected' : 'offline' }} • {{ dataStats()?.connectivity?.postgres?.latencyMs || 0 }} ms</div>
+                  <div class="mt-2 text-[10px] uppercase px-2 py-0.5 inline-block rounded-full" [class]="metricPillClass(dataStats()?.metricStatus?.database?.ok)">
+                    {{ dataStats()?.metricStatus?.database?.source || 'unavailable' }}
+                  </div>
+                </div>
+
+                <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-4">
+                  <div class="text-xs text-[--text-tertiary]">Cache Consumption</div>
+                  <div class="mt-1 text-lg font-semibold">{{ dataStats()?.cache?.estimatedHuman || '0 B' }}</div>
+                  <div class="text-xs text-[--text-tertiary]">Providers {{ dataStats()?.cache?.providers || 0 }} • models {{ dataStats()?.cache?.modelsCached || 0 }}</div>
+                  <div class="mt-2 text-[10px] uppercase px-2 py-0.5 inline-block rounded-full" [class]="metricPillClass(dataStats()?.metricStatus?.cache?.ok)">
+                    {{ dataStats()?.metricStatus?.cache?.source || 'unavailable' }}
+                  </div>
+                </div>
+
+                <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-4">
+                  <div class="text-xs text-[--text-tertiary]">Memory Consumption</div>
+                  <div class="mt-1 text-lg font-semibold">{{ dataStats()?.memory?.storageHuman || '0 B' }}</div>
+                  <div class="text-xs text-[--text-tertiary]">Records {{ dataStats()?.memory?.total || 0 }} • process RSS {{ dataStats()?.runtimeMemory?.rssHuman || '0 B' }}</div>
+                  <div class="mt-2 text-[10px] uppercase px-2 py-0.5 inline-block rounded-full" [class]="metricPillClass(dataStats()?.metricStatus?.memory?.ok)">
+                    {{ dataStats()?.metricStatus?.memory?.source || 'unavailable' }}
+                  </div>
+                </div>
+              </div>
+
+              @if (dataStats()?.metricStatus?.database?.error || dataStats()?.metricStatus?.memory?.error || dataStats()?.metricStatus?.vectorStore?.error) {
+                <div class="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 text-xs text-amber-300">
+                  {{ dataStats()?.metricStatus?.database?.error || dataStats()?.metricStatus?.memory?.error || dataStats()?.metricStatus?.vectorStore?.error }}
+                </div>
+              }
+
+              <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-4">
+                <div class="text-sm font-medium mb-2">Components</div>
+                <div class="flex flex-wrap gap-2 text-xs">
+                  <span class="px-2 py-1 rounded border" [class]="dataStats()?.components?.rlm ? statusClass('healthy') : statusClass('disabled')">RLM</span>
+                  <span class="px-2 py-1 rounded border" [class]="dataStats()?.components?.looplm ? statusClass('healthy') : statusClass('disabled')">LoopLM</span>
+                  <span class="px-2 py-1 rounded border" [class]="dataStats()?.components?.dgm ? statusClass('healthy') : statusClass('disabled')">DGM</span>
+                  <span class="px-2 py-1 rounded border" [class]="dataStats()?.components?.rag ? statusClass('healthy') : statusClass('disabled')">RAG</span>
+                  <span class="px-2 py-1 rounded border" [class]="dataStats()?.components?.webmcp ? statusClass('healthy') : statusClass('disabled')">WebMCP</span>
+                </div>
+              </div>
+
+              <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-4">
+                <div class="text-sm font-medium mb-3">Top Table Sizes</div>
+                <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
+                  @for (table of dataStats()?.database?.tableSizes || []; track table.table) {
+                    <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color]/30 text-xs">
+                      <span class="text-[--text-secondary] truncate">{{ table.table }}</span>
+                      <span class="text-[--text-primary] font-medium shrink-0">{{ table.sizeHuman }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+
+          @if (activeTab() === 'tools') {
+            <div class="space-y-3">
+              @if (toolsMessage()) {
+                <div class="text-xs text-[--text-tertiary]">{{ toolsMessage() }}</div>
+              }
+
+              <!-- Dual-column card grid -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                @for (tool of pagedTools(); track tool.id) {
+                  <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-3 flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      class="mt-1 shrink-0"
+                      [checked]="toolsPolicy()[tool.id] !== false"
+                      (change)="toggleToolPolicy(tool.id, $any($event.target).checked)"
+                    />
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-medium text-[--text-primary] truncate">{{ tool.name }}</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[--subtle-bg] text-[--text-tertiary] shrink-0">{{ usageByTool()[tool.id] || 0 }} calls</span>
+                      </div>
+                      <div class="text-xs text-[--text-secondary] mt-0.5 line-clamp-2">{{ tool.description }}</div>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- Pagination controls -->
+              @if (toolsTotalPages > 1) {
+                <div class="flex items-center justify-center gap-3 text-xs text-[--text-secondary]">
+                  <button (click)="prevToolsPage()" [disabled]="toolsPage() === 0" class="px-2 py-1 rounded border border-[--border-color] disabled:opacity-30">← Prev</button>
+                  <span>{{ toolsPage() + 1 }} / {{ toolsTotalPages }}</span>
+                  <button (click)="nextToolsPage()" [disabled]="toolsPage() >= toolsTotalPages - 1" class="px-2 py-1 rounded border border-[--border-color] disabled:opacity-30">Next →</button>
+                </div>
+              }
+            </div>
+          }
+
+          @if (activeTab() === 'agents') {
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+              <div class="xl:col-span-2 bg-[--card-bg] border border-[--border-color] rounded-lg overflow-hidden">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-[--subtle-bg] text-[--text-secondary] text-xs uppercase">
+                    <tr>
+                      <th class="px-4 py-2">Name</th>
+                      <th class="px-4 py-2">Default Model</th>
+                      <th class="px-4 py-2">Status</th>
+                      <th class="px-4 py-2">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (agent of displayAgents(); track agent.id) {
+                      <tr class="border-t border-[--border-color]">
+                        <td class="px-4 py-3">
+                          <div class="text-[--text-primary]">{{ agent.displayName || agent.name }}</div>
+                          <div class="text-xs text-[--text-tertiary]">{{ agent.name }}</div>
+                        </td>
+                        <td class="px-4 py-3 text-[--text-secondary]">{{ agent.defaultModel || '-' }}</td>
+                        <td class="px-4 py-3"><span class="text-[10px] uppercase px-2 py-0.5 rounded-full" [class]="statusClass(agent.status || (agent.isActive === false ? 'disabled' : 'healthy'))">{{ agent.status || (agent.isActive === false ? 'disabled' : 'active') }}</span></td>
+                        <td class="px-4 py-3 flex gap-2">
+                          <button (click)="startEditAgent(agent)" class="text-xs px-2 py-1 rounded border border-[--border-color]">Edit</button>
+                          @if (!agent.isBuiltin) {
+                            <button (click)="deleteAgent(agent.id)" class="text-xs px-2 py-1 rounded border border-rose-400/50 text-rose-300">Delete</button>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="bg-[--card-bg] border border-[--border-color] rounded-lg p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="font-medium">{{ editingAgentId() ? 'Edit Agent' : 'Create Agent' }}</div>
+                  <button (click)="startCreateAgent()" class="text-xs px-2 py-1 rounded border border-[--border-color]">New</button>
+                </div>
+
+                <input [(ngModel)]="agentForm.name" class="w-full px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-sm" placeholder="name" />
+                <input [(ngModel)]="agentForm.displayName" class="w-full px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-sm" placeholder="display name" />
+
+                <div class="space-y-1">
+                  <label class="text-xs text-[--text-secondary]">Default model</label>
+                  <select [(ngModel)]="agentForm.defaultModel" class="w-full px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-sm">
+                    <option value="">Select model</option>
+                    @for (model of availableAgentModels(); track model.id) {
+                      <option [value]="model.id">{{ model.name }} ({{ model.provider }})</option>
+                    }
+                    @if (agentForm.defaultModel && !isModelInList(agentForm.defaultModel)) {
+                      <option [value]="agentForm.defaultModel">{{ agentForm.defaultModel }} (saved)</option>
+                    }
+                  </select>
+                  <div class="flex gap-2">
+                    <input [(ngModel)]="customModel" class="flex-1 px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-xs" placeholder="custom model id" />
+                    <button (click)="addCustomModel()" class="px-2 py-1.5 rounded border border-[--border-color] text-xs">Add</button>
+                  </div>
+                </div>
+
+                <textarea [(ngModel)]="agentForm.description" class="w-full px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-sm" rows="2" placeholder="description"></textarea>
+                <textarea [(ngModel)]="agentForm.systemPrompt" class="w-full px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-sm" rows="3" placeholder="system prompt"></textarea>
+
+                <div class="space-y-1">
+                  <div class="text-xs text-[--text-secondary]">Tools</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (tool of availableToolTags(); track tool) {
+                      <button
+                        (click)="toggleTag('tools', tool)"
+                        class="px-2 py-1 rounded text-xs border"
+                        [class.border-[--accent-color]]="agentForm.tools.includes(tool)"
+                        [class.text-[--text-primary]]="agentForm.tools.includes(tool)"
+                        [class.border-[--border-color]]="!agentForm.tools.includes(tool)"
+                      >{{ tool }}</button>
+                    }
+                  </div>
+                  <div class="flex gap-2">
+                    <input [(ngModel)]="customTool" class="flex-1 px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-xs" placeholder="custom tool" />
+                    <button (click)="addCustomTag('tools', customTool)" class="px-2 py-1.5 rounded border border-[--border-color] text-xs">Add</button>
+                  </div>
+                </div>
+
+                <div class="space-y-1">
+                  <div class="text-xs text-[--text-secondary]">Orchestration roles</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (role of availableRoleTags(); track role) {
+                      <button
+                        (click)="toggleTag('orchestrationRoles', role)"
+                        class="px-2 py-1 rounded text-xs border"
+                        [class.border-[--accent-color]]="agentForm.orchestrationRoles.includes(role)"
+                        [class.text-[--text-primary]]="agentForm.orchestrationRoles.includes(role)"
+                        [class.border-[--border-color]]="!agentForm.orchestrationRoles.includes(role)"
+                      >{{ role }}</button>
+                    }
+                  </div>
+                  <div class="flex gap-2">
+                    <input [(ngModel)]="customRole" class="flex-1 px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-xs" placeholder="custom role" />
+                    <button (click)="addCustomTag('orchestrationRoles', customRole)" class="px-2 py-1.5 rounded border border-[--border-color] text-xs">Add</button>
+                  </div>
+                </div>
+
+                <div class="space-y-1">
+                  <div class="text-xs text-[--text-secondary]">Capabilities</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (capability of availableCapabilityTags(); track capability) {
+                      <button
+                        (click)="toggleTag('capabilities', capability)"
+                        class="px-2 py-1 rounded text-xs border"
+                        [class.border-[--accent-color]]="agentForm.capabilities.includes(capability)"
+                        [class.text-[--text-primary]]="agentForm.capabilities.includes(capability)"
+                        [class.border-[--border-color]]="!agentForm.capabilities.includes(capability)"
+                      >{{ capability }}</button>
+                    }
+                  </div>
+                  <div class="flex gap-2">
+                    <input [(ngModel)]="customCapability" class="flex-1 px-2 py-1.5 rounded bg-[--subtle-bg] border border-[--border-color] text-xs" placeholder="custom capability" />
+                    <button (click)="addCustomTag('capabilities', customCapability)" class="px-2 py-1.5 rounded border border-[--border-color] text-xs">Add</button>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                  @for (tool of agentForm.tools; track tool) {
+                    <span class="px-2 py-1 rounded text-[10px] border border-[--border-color]">tool: {{ tool }} <button (click)="removeTag('tools', tool)" class="ml-1">x</button></span>
+                  }
+                  @for (role of agentForm.orchestrationRoles; track role) {
+                    <span class="px-2 py-1 rounded text-[10px] border border-[--border-color]">role: {{ role }} <button (click)="removeTag('orchestrationRoles', role)" class="ml-1">x</button></span>
+                  }
+                  @for (capability of agentForm.capabilities; track capability) {
+                    <span class="px-2 py-1 rounded text-[10px] border border-[--border-color]">cap: {{ capability }} <button (click)="removeTag('capabilities', capability)" class="ml-1">x</button></span>
+                  }
+                </div>
+
+                <label class="text-xs flex items-center gap-2"><input type="checkbox" [(ngModel)]="agentForm.isActive" /> Active</label>
+
+                <button (click)="saveAgent()" [disabled]="isSaving()" class="w-full px-3 py-2 rounded text-xs bg-[--accent-color] text-white disabled:opacity-50">Save Agent</button>
+                @if (agentMessage()) {
+                  <div class="text-xs text-[--text-tertiary]">{{ agentMessage() }}</div>
+                }
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+

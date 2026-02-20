@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="g4" x1="0" x2="1">
+      <stop offset="0" stop-color="#00AA6C"/>
+      <stop offset="1" stop-color="#00E39A"/>
+    </linearGradient>
+  </defs>
+  <!-- Concept 4: Hexagon foundation -> Inner cut hexagon to suggest chip/circuit core (negative space) -->
+  <g>
+    <!-- Outer hexagon (centered, vertices on 4px grid) -->
+    <path d="M52 32 L44 16 L20 16 L12 32 L20 48 L44 48 Z" fill="url(#g4)" />
+    <!-- Inner hexagon cutout (white) for a 'core' feeling; scaled inward by 8px -->
+    <path d="M44 32 L38 20 L26 20 L20 32 L26 44 L38 44 Z" fill="#ffffff" />
+    <!-- Accent small square (4x4) centered to imply a compute core -->
+    <rect x="30" y="30" width="4" height="4" fill="#00AA6C" />
+  </g>
+</svg>

@@ -1,0 +1,399 @@
+<div class="relative">
+  <button 
+    (click)="toggleMenu($event)" 
+    [disabled]="isLoading() || !!error() || models().length === 0"
+    class="flex items-center gap-2 text-sm bg-[--subtle-bg] hover:bg-[--body-bg] px-3 py-1.5 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+    
+    @if (isLoading()) {
+        <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+        <span>Loading models...</span>
+    } @else if (error()) {
+        <span class="text-red-500">Models Unavailable</span>
+    } @else if (models().length === 0) {
+        <span>No Models Found</span>
+    } @else {
+        @if (selectedModel()?.apiSource === 'agent') {
+          <svg class="w-4 h-4 text-[--accent-color] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17H3a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2h-2M12 12h.01"></path></svg>
+        }
+        <span class="truncate max-w-[160px]">{{ selectedModel()?.name || 'Select Model' }}</span>
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+    }
+  </button>
+
+  @if (isMenuOpen() && !isLoading() && !error()) {
+    <div (click)="onMenuClick($event)" class="absolute bottom-full mb-2 w-80 bg-[--sidebar-bg] border border-[--border-color] rounded-lg shadow-2xl z-10 p-2 text-[--text-primary]">
+      <div class="relative">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[--text-tertiary]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        <input 
+          type="text" 
+          placeholder="Search models..." 
+          [value]="searchTerm()"
+          (input)="onSearch($event)"
+          class="w-full bg-[--search-input-bg] border border-[--border-color] rounded-md pl-9 pr-4 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[--ring-color]">
+      </div>
+
+      @if (showFilters()) {
+        <!-- Capability Filters -->
+        <div class="flex flex-wrap items-center gap-1 mt-2 mb-1 px-1" (click)="$event.stopPropagation()">
+          <button (click)="toggleFilter('image', $event)" 
+                  class="px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors"
+                  [class.bg-[--subtle-bg]]="filterImage()"
+                  [class.text-[--text-primary]]="filterImage()"
+                  [class.border-[--border-color]]="!filterImage()"
+                  [class.border-transparent]="filterImage()"
+                  [class.text-[--text-tertiary]]="!filterImage()">
+            🖼️ Image
+          </button>
+          <button (click)="toggleFilter('reasoning', $event)" 
+                  class="px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors"
+                  [class.bg-[--subtle-bg]]="filterReasoning()"
+                  [class.text-[--text-primary]]="filterReasoning()"
+                  [class.border-[--border-color]]="!filterReasoning()"
+                  [class.border-transparent]="filterReasoning()"
+                  [class.text-[--text-tertiary]]="!filterReasoning()">
+            🧠 Reasoning
+          </button>
+          <button (click)="toggleFilter('audio', $event)" 
+                  class="px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors"
+                  [class.bg-[--subtle-bg]]="filterAudio()"
+                  [class.text-[--text-primary]]="filterAudio()"
+                  [class.border-[--border-color]]="!filterAudio()"
+                  [class.border-transparent]="filterAudio()"
+                  [class.text-[--text-tertiary]]="!filterAudio()">
+            🎤 Audio
+          </button>
+          <button (click)="toggleFilter('tools', $event)" 
+                  class="px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors"
+                  [class.bg-[--subtle-bg]]="filterTools()"
+                  [class.text-[--text-primary]]="filterTools()"
+                  [class.border-[--border-color]]="!filterTools()"
+                  [class.border-transparent]="filterTools()"
+                  [class.text-[--text-tertiary]]="!filterTools()">
+            🔧 Tools
+          </button>
+          <button (click)="toggleFilter('video', $event)" 
+                  class="px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors"
+                  [class.bg-[--subtle-bg]]="filterVideo()"
+                  [class.text-[--text-primary]]="filterVideo()"
+                  [class.border-[--border-color]]="!filterVideo()"
+                  [class.border-transparent]="filterVideo()"
+                  [class.text-[--text-tertiary]]="!filterVideo()">
+            🎬 Video
+          </button>
+          <button (click)="toggleFilter('tts', $event)" 
+                  class="px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors"
+                  [class.bg-[--subtle-bg]]="filterTts()"
+                  [class.text-[--text-primary]]="filterTts()"
+                  [class.border-[--border-color]]="!filterTts()"
+                  [class.border-transparent]="filterTts()"
+                  [class.text-[--text-tertiary]]="!filterTts()">
+            🔊 TTS
+          </button>
+          <button (click)="toggleFilter('realtime', $event)" 
+                  class="px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors"
+                  [class.bg-[--subtle-bg]]="filterRealtime()"
+                  [class.text-[--text-primary]]="filterRealtime()"
+                  [class.border-[--border-color]]="!filterRealtime()"
+                  [class.border-transparent]="filterRealtime()"
+                  [class.text-[--text-tertiary]]="!filterRealtime()">
+            ⚡ Realtime
+          </button>
+        </div>
+
+        <!-- Provider Filters using Logos -->
+        <div class="flex flex-wrap items-center gap-1 mt-1 mb-1 px-1" (click)="$event.stopPropagation()">
+          @for (provider of providers(); track provider.id) {
+            <button (click)="toggleProvider(provider.id, $event)" 
+                    class="p-1 rounded border transition-colors"
+                    [class.bg-[--subtle-bg]]="selectedProvider() === provider.id"
+                    [class.border-[--ring-color]]="selectedProvider() === provider.id"
+                    [class.border-[--border-color]]="selectedProvider() !== provider.id"
+                    [class.opacity-50]="selectedProvider() && selectedProvider() !== provider.id"
+                    [title]="provider.name">
+              <app-provider-logo [provider]="provider.id" size="sm"></app-provider-logo>
+            </button>
+          }
+        </div>
+
+        <!-- API Source Filters -->
+        <div class="flex flex-wrap items-center gap-1 mt-1 mb-1 px-1" (click)="$event.stopPropagation()">
+          @for (source of apiSources(); track source) {
+            <button (click)="toggleApiSource(source, $event)" 
+                    class="px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors"
+                    [class.bg-[--subtle-bg]]="selectedApiSource() === source"
+                    [class.text-[--text-primary]]="selectedApiSource() === source"
+                    [class.border-[--border-color]]="selectedApiSource() !== source"
+                    [class.border-transparent]="selectedApiSource() === source"
+                    [class.text-[--text-tertiary]]="selectedApiSource() !== source">
+              {{ source }}
+            </button>
+          }
+        </div>
+      }
+
+      <div class="mt-2 max-h-80 overflow-y-auto pr-1">
+        @for(model of displayedModels(); track model.id) {
+          <div 
+            (click)="selectModel(model, $event)"
+            class="flex items-center justify-between p-2 rounded-md hover:bg-[--subtle-bg] cursor-pointer"
+            [class.bg-[--subtle-bg]]="selectedModel()?.id === model.id">
+            <div class="flex items-center gap-2 min-w-0">
+              <!-- Provider logo: only for known providers -->
+              @if (model.provider && model.provider !== 'openai-compatible') {
+                <app-provider-logo [provider]="model.provider" size="sm"></app-provider-logo>
+              }
+
+              <div class="flex flex-col min-w-0">
+                <span class="text-sm font-semibold truncate">{{ model.name }}</span>
+                @if (model.apiSource && model.apiSource !== 'agent') {
+                  <span class="text-[10px] text-[--text-tertiary] leading-none truncate">{{ model.apiSource }}</span>
+                }
+              </div>
+
+              @if (model.tags?.includes('pro')) {
+                <svg class="w-3 h-3 text-yellow-400 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"></path></svg>
+              }
+              @if (model.tags?.includes('beta')) {
+                <svg class="w-3 h-3 text-blue-400 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M13 7h-2v4H7v2h4v4h2v-4h4v-2h-4V7zm-1-5C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"></path></svg>
+              }
+            </div>
+
+            <!-- Capability badges: only when there are real capabilities -->
+            @if ((model.inputModalities?.length || model.features?.length)) {
+              <app-capability-badges
+                [inputModalities]="model.inputModalities || []"
+                [outputModalities]="model.outputModalities || []"
+                [features]="$any(model.features || [])"
+                mode="compact">
+              </app-capability-badges>
+            }
+          </div>
+        }
+      </div>
+
+      @if (readOnlyAgents().length > 0) {
+        <div class="mt-2 border-t border-[--border-color] pt-2">
+          <div class="px-2 text-[10px] uppercase tracking-wider text-[--text-tertiary] mb-1">Agents</div>
+          <div class="max-h-28 overflow-y-auto pr-1 space-y-0.5">
+            @for (agent of readOnlyAgents(); track agent.id) {
+              <div
+                (click)="selectAgent(agent, $event)"
+                class="px-2 py-1.5 rounded border cursor-pointer transition-colors flex items-center gap-2"
+                [class.bg-[--subtle-bg]]="isAgentSelected(agent)"
+                [class.border-[--ring-color]]="isAgentSelected(agent)"
+                [class.border-[--border-color]]="!isAgentSelected(agent)"
+                [class.hover:bg-[--subtle-bg]]="!isAgentSelected(agent)">
+                <svg class="w-3.5 h-3.5 text-[--accent-color] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17H3a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2h-2M12 12h.01"></path></svg>
+                <div class="min-w-0">
+                  <div class="text-xs text-[--text-primary] truncate font-medium">{{ agent.displayName || agent.name }}</div>
+                  <div class="text-[10px] text-[--text-tertiary] truncate">{{ agent.defaultModel || '' }}</div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+       <div class="text-xs text-[--text-tertiary] flex items-center justify-between pt-2 mt-1 border-t border-[--border-color]">
+           @if (!showAllModels()) {
+             <button (click)="toggleShowAll($event)" class="flex items-center gap-1.5 hover:text-[--text-primary]">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                Show all ({{ filteredModels().length }})
+                <span class="w-1.5 h-1.5 bg-pink-500 rounded-full"></span>
+            </button>
+           } @else {
+             <div></div>
+           }
+           <button (click)="toggleFilters($event)" class="hover:text-[--text-primary]" [class.text-[--text-primary]]="showFilters()">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h18M3 12h12M3 20h6"></path></svg>
+           </button>
+      </div>
+    </div>
+  }
+
+  <!-- All Models Pop-up -->
+  @if (showAllModels()) {
+    <div (click)="onMenuClick($event)" class="absolute bottom-full left-0 mb-2 w-[600px] max-h-[600px] bg-[--sidebar-bg] border border-[--border-color] rounded-lg shadow-2xl z-20 flex flex-col">
+      <!-- Pop-up Header -->
+      <div class="flex items-center justify-between p-4 border-b border-[--border-color]">
+        <h3 class="text-lg font-semibold text-[--text-primary]">All Models ({{ filteredModels().length }})</h3>
+        <div class="flex items-center gap-2">
+          <!-- Refresh Button -->
+          <button 
+            (click)="refreshModels($event)" 
+            [disabled]="isRefreshing()"
+            class="text-[--text-tertiary] hover:text-[--text-primary] disabled:opacity-50 disabled:cursor-not-allowed p-1 rounded hover:bg-[--subtle-bg] transition-colors"
+            title="Fetch models">
+            <svg 
+              class="w-5 h-5" 
+              [class.animate-spin]="isRefreshing()"
+              fill="none" 
+              stroke="currentColor" 
+              viewBox="0 0 24 24" 
+              xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+            </svg>
+          </button>
+          <!-- Close Button -->
+          <button (click)="toggleShowAll($event)" class="text-[--text-tertiary] hover:text-[--text-primary]">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+      </div>        <!-- Search and Filters -->
+        <div class="p-4 border-b border-[--border-color]">
+          <div class="relative mb-3">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[--text-tertiary]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            <input 
+              type="text" 
+              placeholder="Search models..." 
+              [value]="searchTerm()"
+              (input)="onSearch($event)"
+              class="w-full bg-[--search-input-bg] border border-[--border-color] rounded-md pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[--ring-color]">
+          </div>
+
+          <!-- Capability Filters -->
+          <div class="flex flex-wrap items-center gap-2 mb-3" (click)="$event.stopPropagation()">
+            <button (click)="toggleFilter('image', $event)" 
+                    class="px-3 py-1.5 rounded text-sm font-medium border transition-colors"
+                    [class.bg-[--subtle-bg]]="filterImage()"
+                    [class.text-[--text-primary]]="filterImage()"
+                    [class.border-[--border-color]]="!filterImage()"
+                    [class.border-transparent]="filterImage()"
+                    [class.text-[--text-tertiary]]="!filterImage()">
+              🖼️ Image
+            </button>
+            <button (click)="toggleFilter('reasoning', $event)" 
+                    class="px-3 py-1.5 rounded text-sm font-medium border transition-colors"
+                    [class.bg-[--subtle-bg]]="filterReasoning()"
+                    [class.text-[--text-primary]]="filterReasoning()"
+                    [class.border-[--border-color]]="!filterReasoning()"
+                    [class.border-transparent]="filterReasoning()"
+                    [class.text-[--text-tertiary]]="!filterReasoning()">
+              🧠 Reasoning
+            </button>
+            <button (click)="toggleFilter('audio', $event)" 
+                    class="px-3 py-1.5 rounded text-sm font-medium border transition-colors"
+                    [class.bg-[--subtle-bg]]="filterAudio()"
+                    [class.text-[--text-primary]]="filterAudio()"
+                    [class.border-[--border-color]]="!filterAudio()"
+                    [class.border-transparent]="filterAudio()"
+                    [class.text-[--text-tertiary]]="!filterAudio()">
+              🎤 Audio
+            </button>
+            <button (click)="toggleFilter('tools', $event)" 
+                    class="px-3 py-1.5 rounded text-sm font-medium border transition-colors"
+                    [class.bg-[--subtle-bg]]="filterTools()"
+                    [class.text-[--text-primary]]="filterTools()"
+                    [class.border-[--border-color]]="!filterTools()"
+                    [class.border-transparent]="filterTools()"
+                    [class.text-[--text-tertiary]]="!filterTools()">
+              🔧 Tools
+            </button>
+            <button (click)="toggleFilter('video', $event)" 
+                    class="px-3 py-1.5 rounded text-sm font-medium border transition-colors"
+                    [class.bg-[--subtle-bg]]="filterVideo()"
+                    [class.text-[--text-primary]]="filterVideo()"
+                    [class.border-[--border-color]]="!filterVideo()"
+                    [class.border-transparent]="filterVideo()"
+                    [class.text-[--text-tertiary]]="!filterVideo()">
+              🎬 Video
+            </button>
+            <button (click)="toggleFilter('tts', $event)" 
+                    class="px-3 py-1.5 rounded text-sm font-medium border transition-colors"
+                    [class.bg-[--subtle-bg]]="filterTts()"
+                    [class.text-[--text-primary]]="filterTts()"
+                    [class.border-[--border-color]]="!filterTts()"
+                    [class.border-transparent]="filterTts()"
+                    [class.text-[--text-tertiary]]="!filterTts()">
+              🗣️ TTS
+            </button>
+            <button (click)="toggleFilter('realtime', $event)" 
+                    class="px-3 py-1.5 rounded text-sm font-medium border transition-colors"
+                    [class.bg-[--subtle-bg]]="filterRealtime()"
+                    [class.text-[--text-primary]]="filterRealtime()"
+                    [class.border-[--border-color]]="!filterRealtime()"
+                    [class.border-transparent]="filterRealtime()"
+                    [class.text-[--text-tertiary]]="!filterRealtime()">
+              📡 Realtime
+            </button>
+          </div>
+
+          <!-- Provider Filters with Logos -->
+          <div class="flex flex-wrap items-center gap-2 mb-3" (click)="$event.stopPropagation()">
+            @for (provider of providers(); track provider.id) {
+              <button (click)="toggleProvider(provider.id, $event)" 
+                      class="p-1.5 rounded border transition-colors"
+                      [class.bg-[--subtle-bg]]="selectedProvider() === provider.id"
+                      [class.border-[--ring-color]]="selectedProvider() === provider.id"
+                      [class.border-[--border-color]]="selectedProvider() !== provider.id"
+                      [class.opacity-50]="selectedProvider() && selectedProvider() !== provider.id"
+                      [title]="provider.name">
+                <app-provider-logo [provider]="provider.id" size="sm"></app-provider-logo>
+              </button>
+            }
+          </div>
+
+          <!-- API Source Filters -->
+          <div class="flex flex-wrap items-center gap-2" (click)="$event.stopPropagation()">
+            @for (source of apiSources(); track source) {
+              <button (click)="toggleApiSource(source, $event)" 
+                      class="px-3 py-1.5 rounded text-sm font-medium border transition-colors"
+                      [class.bg-[--subtle-bg]]="selectedApiSource() === source"
+                      [class.text-[--text-primary]]="selectedApiSource() === source"
+                      [class.border-[--border-color]]="selectedApiSource() !== source"
+                      [class.border-transparent]="selectedApiSource() === source"
+                      [class.text-[--text-tertiary]]="selectedApiSource() !== source">
+                {{ source }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Grid View -->
+        <div class="flex-1 overflow-y-auto p-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            @for(model of filteredModels(); track model.id + '_' + $index) {
+              <div 
+                (click)="selectModel(model, $event)"
+                class="p-4 rounded-lg border border-[--border-color] hover:bg-[--subtle-bg] cursor-pointer transition-colors"
+                [class.bg-[--subtle-bg]]="selectedModel()?.id === model.id"
+                [class.border-[--ring-color]]="selectedModel()?.id === model.id">
+                
+                <div class="flex items-start justify-between mb-2">
+                  <div class="flex items-center gap-2">
+                    @if (model.provider && model.provider !== 'openai-compatible') {
+                      <app-provider-logo [provider]="model.provider" size="md"></app-provider-logo>
+                    }
+                    @if (model.tags?.includes('pro')) {
+                      <svg class="w-3.5 h-3.5 text-yellow-400" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"></path></svg>
+                    }
+                    @if (model.tags?.includes('beta')) {
+                      <svg class="w-3.5 h-3.5 text-blue-400" viewBox="0 0 24 24" fill="currentColor"><path d="M13 7h-2v4H7v2h4v4h2v-4h4v-2h-4V7zm-1-5C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"></path></svg>
+                    }
+                  </div>
+                </div>
+
+                <div class="flex flex-col mb-2">
+                  <h4 class="text-sm font-semibold text-[--text-primary] truncate">{{ model.name }}</h4>
+                  @if (model.apiSource && model.apiSource !== 'agent') {
+                    <span class="text-[10px] text-[--text-tertiary] truncate">{{ model.apiSource }}</span>
+                  }
+                </div>
+
+                @if ((model.inputModalities?.length || model.features?.length)) {
+                  <app-capability-badges
+                    [inputModalities]="model.inputModalities || []"
+                    [outputModalities]="model.outputModalities || []"
+                    [features]="$any(model.features || [])"
+                    mode="full"
+                    [showLabels]="true">
+                  </app-capability-badges>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+  }
+</div>
+

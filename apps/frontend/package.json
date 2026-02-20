@@ -1,0 +1,48 @@
+{
+  "name": "ether.chat",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "npm@10.8.2",
+  "type": "module",
+  "engines": {
+    "node": "20.x",
+    "npm": "10.x"
+  },
+  "scripts": {
+    "dev": "ng serve",
+    "build": "ng build",
+    "preview": "ng serve --configuration=production",
+    "check": "tsc --noEmit",
+    "lint": "ng lint"
+  },
+  "dependencies": {
+    "@angular/animations": "^20.3.16",
+    "@angular/build": "^20.3.16",
+    "@angular/cli": "^20.3.16",
+    "@angular/common": "^20.3.16",
+    "@angular/compiler": "^20.3.16",
+    "@angular/compiler-cli": "^20.3.16",
+    "@angular/core": "^20.3.16",
+    "@angular/forms": "^20.3.16",
+    "@angular/platform-browser": "^20.3.16",
+    "@angular/router": "^20.3.16",
+    "rxjs": "^7.8.1",
+    "tailwindcss": "^3.4.1",
+    "tslib": "^2.3.0",
+    "zod": "^3.24.1",
+    "zone.js": "^0.15.1"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "angular-eslint": "21.0.1",
+    "eslint": "^9.39.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "8.46.4",
+    "vite": "^5.0.0"
+  },
+  "overrides": {
+    "critters": "npm:beasties@^0.2.0",
+    "esbuild": "^0.25.0",
+    "tmp": "^0.2.3"
+  }
+}

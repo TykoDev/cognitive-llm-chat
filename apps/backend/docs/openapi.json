@@ -1,0 +1,751 @@
+
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Deno CAP API",
+    "version": "2.0.0",
+    "description": "API documentation for the Deno Chat Application Proxy (CAP). Includes chat, auth, RAG, memory, DGM, TTS, video, agents, and workflow endpoints."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "Local Development Server"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Health Check",
+        "tags": ["System"],
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "ok" },
+                    "timestamp": { "type": "number" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login/{provider}": {
+      "get": {
+        "summary": "Initiate OAuth Login",
+        "tags": ["Auth"],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["google", "github", "microsoft"]
+            }
+          }
+        ],
+        "responses": {
+          "302": { "description": "Redirects to the OAuth provider" }
+        }
+      }
+    },
+    "/api/auth/callback/{provider}": {
+      "get": {
+        "summary": "OAuth Callback",
+        "tags": ["Auth"],
+        "parameters": [
+          { "name": "provider", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "code", "in": "query", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "302": { "description": "Redirects to frontend with session token" }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "summary": "Get Current User",
+        "tags": ["Auth"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "User profile with rate limit info",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/api/chat": {
+      "post": {
+        "summary": "Chat Completion (Streaming)",
+        "tags": ["Chat"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UnifiedChatRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "SSE stream (text/event-stream)" }
+        }
+      }
+    },
+    "/api/models": {
+      "get": {
+        "summary": "List Available Models",
+        "tags": ["Models"],
+        "responses": {
+          "200": {
+            "description": "List of models across all configured providers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ModelInfo" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models/refresh": {
+      "post": {
+        "summary": "Refresh Model Cache",
+        "tags": ["Models"],
+        "responses": {
+          "200": {
+            "description": "Freshly fetched models",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ModelInfo" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history": {
+      "get": {
+        "summary": "List Chat History",
+        "tags": ["History"],
+        "responses": {
+          "200": {
+            "description": "List of chat threads",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ThreadSummary" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history/{id}": {
+      "get": {
+        "summary": "Get Chat Thread",
+        "tags": ["History"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chat thread details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Thread" }
+              }
+            }
+          },
+          "404": { "description": "Thread not found" }
+        }
+      },
+      "delete": {
+        "summary": "Delete Chat Thread",
+        "tags": ["History"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Thread deleted" }
+        }
+      }
+    },
+    "/api/rag/upload": {
+      "post": {
+        "summary": "Upload Document for RAG",
+        "tags": ["RAG"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": { "type": "string" },
+                  "threadId": { "type": "string" },
+                  "metadata": { "type": "object" }
+                },
+                "required": ["content", "threadId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Document indexed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sourceId": { "type": "string" },
+                    "chunksIndexed": { "type": "integer" },
+                    "status": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rag/search": {
+      "post": {
+        "summary": "Search RAG Documents",
+        "tags": ["RAG"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": { "type": "string" },
+                  "threadId": { "type": "string" },
+                  "limit": { "type": "integer" }
+                },
+                "required": ["query"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Search results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": { "type": "array", "items": { "$ref": "#/components/schemas/Document" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rag/stats": {
+      "post": {
+        "summary": "Get RAG Stats",
+        "tags": ["RAG"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "threadId": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "RAG statistics for thread"
+          }
+        }
+      }
+    },
+    "/api/memory/search": {
+      "post": {
+        "summary": "Search Memories (RLM)",
+        "tags": ["Memory"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": { "type": "string" },
+                  "limit": { "type": "integer", "default": 10 }
+                },
+                "required": ["query"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Memory search results" }
+        }
+      }
+    },
+    "/api/memory/store": {
+      "post": {
+        "summary": "Store a Memory",
+        "tags": ["Memory"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": { "type": "string" },
+                  "memoryType": { "type": "string", "default": "general" },
+                  "importance": { "type": "number", "default": 0.5 },
+                  "sourceThreadId": { "type": "string" }
+                },
+                "required": ["content"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Stored memory record" }
+        }
+      }
+    },
+    "/api/memory/stats": {
+      "get": {
+        "summary": "Get Memory Stats",
+        "tags": ["Memory"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Memory statistics for user" }
+        }
+      }
+    },
+    "/api/dgm/run": {
+      "post": {
+        "summary": "Start DGM Evolution Run",
+        "tags": ["DGM"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "baseAgentPath": { "type": "string" },
+                  "config": { "type": "object" }
+                },
+                "required": ["baseAgentPath"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Evolution run started" }
+        }
+      }
+    },
+    "/api/dgm/run/{id}": {
+      "get": {
+        "summary": "Get DGM Run Status",
+        "tags": ["DGM"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "DGM run details" },
+          "404": { "description": "Run not found" }
+        }
+      }
+    },
+    "/api/dgm/agents": {
+      "get": {
+        "summary": "List DGM Agents",
+        "tags": ["DGM"],
+        "parameters": [
+          { "name": "runId", "in": "query", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "List of DGM agents for run" }
+        }
+      }
+    },
+    "/api/dgm/agents/{id}/lineage": {
+      "get": {
+        "summary": "Get Agent Lineage",
+        "tags": ["DGM"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Agent lineage tree" }
+        }
+      }
+    },
+    "/api/agents": {
+      "get": {
+        "summary": "List Registered Agents",
+        "tags": ["Agents"],
+        "responses": {
+          "200": {
+            "description": "List of all registered agents with descriptions and tool names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": { "type": "string" },
+                          "description": { "type": "string" },
+                          "tools": { "type": "array", "items": { "type": "string" } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agents/{name}/execute": {
+      "post": {
+        "summary": "Execute Agent Task",
+        "tags": ["Agents"],
+        "parameters": [
+          { "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "task": { "type": "string" },
+                  "context": { "type": "object" },
+                  "orchestration": { "type": "string", "enum": ["single", "group_chat", "magnetic_one"] },
+                  "agents": { "type": "array", "items": { "type": "string" } },
+                  "orchestrationConfig": { "type": "object" }
+                },
+                "required": ["task"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Agent execution result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "result": {},
+                    "error": { "type": "string" },
+                    "executionTimeMs": { "type": "number" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workflows/{workflowId}/start": {
+      "post": {
+        "summary": "Start Workflow Execution",
+        "tags": ["Workflows"],
+        "parameters": [
+          { "name": "workflowId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "input": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Workflow execution started" }
+        }
+      }
+    },
+    "/api/workflows/executions/{executionId}": {
+      "get": {
+        "summary": "Get Workflow Execution Status",
+        "tags": ["Workflows"],
+        "parameters": [
+          { "name": "executionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Execution status with approvals" },
+          "404": { "description": "Execution not found" }
+        }
+      }
+    },
+    "/api/workflows/approvals/{approvalId}": {
+      "post": {
+        "summary": "Approve or Reject Workflow Step",
+        "tags": ["Workflows"],
+        "parameters": [
+          { "name": "approvalId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "approved": { "type": "boolean" },
+                  "comment": { "type": "string" }
+                },
+                "required": ["approved"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Approval decision recorded" }
+        }
+      }
+    },
+    "/api/tts/info": {
+      "get": {
+        "summary": "Get TTS Configuration",
+        "tags": ["TTS"],
+        "responses": {
+          "200": { "description": "Available TTS models and voices" }
+        }
+      }
+    },
+    "/api/tts": {
+      "post": {
+        "summary": "Generate Speech from Text",
+        "tags": ["TTS"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "input": { "type": "string" },
+                  "model": { "type": "string" },
+                  "voice": { "type": "string" },
+                  "format": { "type": "string", "enum": ["mp3", "opus", "aac", "flac", "wav"] },
+                  "speed": { "type": "number" },
+                  "instructions": { "type": "string" },
+                  "stream": { "type": "boolean" }
+                },
+                "required": ["input"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Audio content (audio/mpeg or other format)" }
+        }
+      }
+    },
+    "/api/video/info": {
+      "get": {
+        "summary": "Get Video Generation Info",
+        "tags": ["Video"],
+        "responses": {
+          "200": { "description": "Available video models and capabilities" }
+        }
+      }
+    },
+    "/api/video": {
+      "post": {
+        "summary": "Create Video Generation Job",
+        "tags": ["Video"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prompt": { "type": "string" },
+                  "model": { "type": "string" },
+                  "seconds": { "type": "integer", "enum": [4, 8, 12] },
+                  "size": { "type": "string" }
+                },
+                "required": ["prompt"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Video job created" }
+        }
+      }
+    },
+    "/api/video/{id}": {
+      "get": {
+        "summary": "Get Video Job Status",
+        "tags": ["Video"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Video job status" }
+        }
+      }
+    },
+    "/api/video/{id}/content": {
+      "get": {
+        "summary": "Download Video Content",
+        "tags": ["Video"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Video file (video/mp4)" }
+        }
+      }
+    },
+    "/api/videos": {
+      "get": {
+        "summary": "List All Videos",
+        "tags": ["Video"],
+        "responses": {
+          "200": { "description": "List of all video jobs" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string" },
+          "name": { "type": "string" },
+          "avatarUrl": { "type": "string" },
+          "provider": { "type": "string" },
+          "role": { "type": "string", "enum": ["user", "admin"] },
+          "rateLimit": {
+            "type": "object",
+            "properties": {
+              "allowed": { "type": "boolean" },
+              "remaining": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "ModelInfo": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "provider": { "type": "string" },
+          "inputModalities": { "type": "array", "items": { "type": "string" } },
+          "outputModalities": { "type": "array", "items": { "type": "string" } },
+          "features": { "type": "array", "items": { "type": "string" } },
+          "contextWindow": { "type": "integer" },
+          "maxOutputTokens": { "type": "integer" }
+        }
+      },
+      "ThreadSummary": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Thread": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "messages": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ChatMessage" }
+          }
+        }
+      },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "role": { "type": "string", "enum": ["user", "assistant", "system", "tool"] },
+          "content": { "type": "string" },
+          "tool_calls": { "type": "array" },
+          "tool_call_id": { "type": "string" },
+          "name": { "type": "string" }
+        }
+      },
+      "UnifiedChatRequest": {
+        "type": "object",
+        "properties": {
+          "model": { "type": "string" },
+          "messages": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ChatMessage" }
+          },
+          "tools": { "type": "array" },
+          "tool_choice": {},
+          "stream": { "type": "boolean" },
+          "threadId": { "type": "string" },
+          "userId": { "type": "string" }
+        },
+        "required": ["model", "messages"]
+      },
+      "Document": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "content": { "type": "string" },
+          "metadata": { "type": "object" },
+          "score": { "type": "number" },
+          "sourceId": { "type": "string" },
+          "chunkIndex": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

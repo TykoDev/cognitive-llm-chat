@@ -1,0 +1,143 @@
+<div class="relative">
+  <button
+    (click)="toggleMenu($event)"
+    [disabled]="isLoadingTools() || !!toolsError()"
+    class="flex items-center gap-2 text-sm bg-[--subtle-bg] hover:bg-[--body-bg] px-3 py-1.5 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+    [class.text-[--accent-color]]="selectedTools().length > 0"
+  >
+    @if (isLoadingTools()) {
+      <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+      <span>Loading...</span>
+    } @else if (toolsError()) {
+      <span class="text-red-500">Tools Error</span>
+    } @else {
+      <svg class="w-4 h-4 shrink-0 transition-transform" [class.rotate-180]="isMenuOpen()" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+      <span>Tools</span>
+      @if (selectedTools().length > 0) {
+        <span class="flex items-center justify-center bg-[--accent-color] text-white text-[10px] h-4 min-w-4 px-1 rounded-full font-bold ml-1 shadow-sm">{{ selectedTools().length }}</span>
+      }
+    }
+  </button>
+
+  @if (isMenuOpen() && !isLoadingTools() && !toolsError()) {
+    <div (click)="onMenuClick($event)" class="absolute bottom-full mb-2 w-80 bg-[--sidebar-bg] border border-[--border-color] rounded-lg shadow-2xl z-20 flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="flex items-center justify-between px-3 py-2 border-b border-[--border-color] bg-[--subtle-bg]/30">
+        <h3 class="text-xs font-semibold text-[--text-tertiary] uppercase tracking-wider">Available Tools</h3>
+        @if (supportedTools().length > 0) {
+          <span class="text-[10px] font-medium text-[--text-secondary]">{{ supportedTools().length }} tools</span>
+        }
+      </div>
+
+      <div class="max-h-80 overflow-y-auto p-1.5 flex-1">
+        @if (isAgentMode()) {
+          <div class="px-2 py-2 text-[11px] text-[--text-secondary] bg-[--subtle-bg] rounded border border-[--border-color] mb-2 mx-0.5">
+            Agent mode active &mdash; tools are integrated.
+          </div>
+          <div class="space-y-0.5">
+            @if (agentBuiltinTools().length > 0) {
+              @for (tool of agentBuiltinTools(); track tool.name) {
+                <div class="flex items-start gap-2.5 p-2 rounded-md bg-[--subtle-bg]/50 hover:bg-[--subtle-bg] transition-colors border border-transparent">
+                  <div class="p-1 rounded bg-[--sidebar-bg] shadow-sm shrink-0">
+                    <svg class="w-3.5 h-3.5 text-[--accent-color]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-[--text-primary] truncate leading-none mb-1">{{ tool.name }}</div>
+                    <div class="text-[10px] text-[--text-tertiary] leading-tight line-clamp-2">{{ tool.description }}</div>
+                  </div>
+                </div>
+              }
+            } @else {
+              <div class="text-[11px] text-[--text-tertiary] px-2 py-3 text-center italic">This agent operates without external tools.</div>
+            }
+          </div>
+        } @else if (!hasToolCapability()) {
+          <div class="flex flex-col items-center justify-center p-6 text-center">
+            <svg class="w-8 h-8 text-[--text-tertiary] mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"></path></svg>
+            <span class="text-sm font-medium text-[--text-secondary]">Not Supported</span>
+            <span class="text-[11px] text-[--text-tertiary] mt-1 line-clamp-2">The selected model does not support function calling/tool use.</span>
+          </div>
+        } @else if (supportedTools().length === 0) {
+          <div class="text-sm text-[--text-tertiary] p-4 text-center">
+            @if (incompatibleTools().length > 0) {
+              No tools are compatible with this model.
+            } @else {
+              No enabled tools available.
+            }
+          </div>
+        } @else {
+          <div class="space-y-0.5">
+            @for (tool of visibleTools(); track tool.id) {
+              <div
+                (click)="toggleTool(tool, $event)"
+                class="flex items-center justify-between gap-3 p-2.5 rounded-md border transition-all cursor-pointer"
+                [class.bg-[--subtle-bg]]="selectedTools().includes(tool.id)"
+                [class.border-[--ring-color]]="selectedTools().includes(tool.id)"
+                [class.border-transparent]="!selectedTools().includes(tool.id)"
+                [class.hover:bg-[--subtle-bg]]="!selectedTools().includes(tool.id)"
+              >
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2 mb-0.5">
+                    <span class="text-sm font-semibold text-[--text-primary] truncate leading-none">{{ tool.name }}</span>
+                    @if (tool.requiresConfirmation) {
+                      <span class="text-[9px] uppercase tracking-wider font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded shadow-sm">secure</span>
+                    }
+                  </div>
+                  @if (tool.description) {
+                    <div class="text-[11px] leading-tight text-[--text-tertiary] line-clamp-2">{{ tool.description }}</div>
+                  }
+                </div>
+
+                <div class="relative shrink-0">
+                  <div
+                    class="w-9 h-5 rounded-full transition-colors duration-300 shadow-inner"
+                    [class.bg-blue-600]="selectedTools().includes(tool.id)"
+                    [class.bg-gray-600]="!selectedTools().includes(tool.id)"
+                    [class.opacity-50]="tool.supportedForModel === false"
+                  ></div>
+                  <div
+                    class="absolute top-[2px] left-[2px] w-4 h-4 bg-white rounded-full transition-transform duration-300 shadow-md flex items-center justify-center"
+                    [class.translate-x-4]="selectedTools().includes(tool.id)"
+                  >
+                  <!-- tiny checkmark inside toggle knob when active -->
+                  @if (selectedTools().includes(tool.id)) {
+                    <svg class="w-2.5 h-2.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                  }
+                  </div>
+                </div>
+              </div>
+            }
+
+            @if (supportedTools().length > 4) {
+              <button 
+                (click)="toggleExpand($event)"
+                class="w-full mt-1 py-1.5 flex items-center justify-center gap-1.5 text-xs font-medium text-[--text-secondary] hover:text-[--text-primary] bg-[--subtle-bg]/30 hover:bg-[--subtle-bg] border border-transparent hover:border-[--border-color] rounded transition-colors"
+              >
+                @if (isExpanded()) {
+                  <span>Show Less</span>
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg>
+                } @else {
+                  <span>Show More ({{ supportedTools().length - 4 }})</span>
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Footer for incompatible tools -->
+      @if (incompatibleTools().length > 0) {
+        <div class="border-t border-[--border-color] bg-[--body-bg] p-2.5">
+          <div class="flex items-center gap-1.5 mb-1.5">
+            <svg class="w-3.5 h-3.5 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            <h4 class="text-[10px] uppercase font-bold tracking-wider text-amber-500">Unsupported by model</h4>
+          </div>
+          <p class="text-[11px] text-[--text-tertiary] leading-snug">
+            {{ incompatibleToolNames() }}
+          </p>
+        </div>
+      }
+    </div>
+  }
+</div>

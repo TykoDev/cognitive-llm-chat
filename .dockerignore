@@ -1,0 +1,52 @@
+# Dependencies
+**/node_modules/
+**/.angular/
+
+# Build output
+dist/
+*.tgz
+
+# Environment files — root .env and .env.example are baked into the image
+.env.local
+!.env
+!.env.example
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+Thumbs.db
+.DS_Store
+
+# Git
+.git/
+.gitignore
+
+# Logs
+*.log
+npm-debug.log*
+
+# Docker (don't nest)
+docker-compose*.yml
+.dockerignore
+
+# Documentation (not needed in containers)
+_Gen2-Specs/
+docs/
+specs/
+CLAUDE.md
+*.md
+!apps/backend/shared/*.md
+
+# Tests
+tests/
+*_test.ts
+*_test.py
+test_*.py
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo

@@ -1,0 +1,186 @@
+<!-- Sidebar Panel -->
+<div
+  class="fixed inset-y-0 right-0 z-50 w-80 bg-[#1e1e1e] border-l border-gray-700 shadow-2xl flex flex-col ease-in-out"
+  [class.transition-transform]="enableTransitions()"
+  [class.duration-300]="enableTransitions()"
+  [class.translate-x-0]="isOpen()"
+  [class.translate-x-full]="!isOpen()"
+>
+  <!-- Header -->
+  <div
+    class="flex items-center justify-between p-4 border-b border-gray-700 bg-[#252525]"
+  >
+    <h2 class="text-xl font-semibold text-white">Settings</h2>
+    <button
+      (click)="toggleSidebar()"
+      class="text-gray-400 hover:text-white transition-colors"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke-width="1.5"
+        stroke="currentColor"
+        class="w-6 h-6"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M6 18L18 6M6 6l12 12"
+        />
+      </svg>
+    </button>
+  </div>
+
+  <!-- Content -->
+  <div class="flex-1 overflow-y-auto p-4 space-y-6">
+    <!-- User Profile -->
+    <section>
+      <div class="mb-6 flex flex-col items-center mt-2">
+        <div
+          class="w-28 h-28 rounded-full bg-gray-700 overflow-hidden mb-3 border-4 border-gray-600 shadow-md"
+        >
+          <img
+            [src]="avatarUrl()"
+            (error)="handleImageError($event)"
+            referrerpolicy="no-referrer"
+            class="w-full h-full object-cover"
+            alt="Avatar"
+          >
+        </div>
+      </div>
+
+      <div class="mb-5">
+        <label
+          class="block text-xs uppercase tracking-wider font-semibold text-gray-500 mb-1"
+        >Email</label>
+        <div class="text-gray-300 px-1 py-2 select-all">{{ email() }}</div>
+      </div>
+
+      <div class="mb-2">
+        <label
+          class="block text-xs uppercase tracking-wider font-semibold text-gray-500 mb-1"
+        >Display Name</label>
+        <div class="text-gray-300 px-1 py-2">{{ displayName() }}</div>
+      </div>
+    </section>
+
+    <!-- Rate Limit -->
+    @if (currentUser()?.rateLimit; as limit) {
+      <div class="mb-6">
+        <label
+          class="block text-xs uppercase tracking-wider font-semibold text-gray-500 mb-1"
+        >Rate Limit</label>
+        <div class="bg-gray-800 rounded p-3 border border-gray-600">
+          <div class="flex justify-between items-center mb-1">
+            <span class="text-sm text-gray-300">Remaining Requests</span>
+            <span
+              class="text-sm font-bold"
+              [class.text-green-400]="limit.remaining > 10"
+              [class.text-red-400]="limit.remaining <= 10"
+            >{{ limit.remaining }} / 60</span>
+          </div>
+          <div class="w-full bg-gray-700 rounded-full h-2">
+            <div
+              class="bg-blue-500 h-2 rounded-full transition-all duration-500"
+              [style.width.%]="(limit.remaining / 60) * 100"
+            >
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 mt-2">Resets every minute.</p>
+        </div>
+      </div>
+    }
+
+    <!-- Model Defaults -->
+    <section>
+      <div class="flex items-center justify-between mb-3">
+        <h3
+          class="text-xs uppercase tracking-wider font-semibold text-gray-500"
+        >
+          Model Defaults
+        </h3>
+        <button
+          (click)="onRefreshModels()"
+          [disabled]="isRefreshing() || isLoadingModels()"
+          class="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition-colors disabled:opacity-40"
+        >
+          <!-- Spinner when refreshing -->
+          @if (isRefreshing() || isLoadingModels()) {
+            <svg
+              class="animate-spin w-3.5 h-3.5"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                class="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                stroke-width="4"
+              />
+              <path
+                class="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8v8z"
+              />
+            </svg>
+          } @else {
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              class="w-3.5 h-3.5"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M4 4v5h5M20 20v-5h-5M4 9a9 9 0 0114.13-3.36M20 15A9 9 0 015.87 18.36"
+              />
+            </svg>
+          }
+          Refresh
+        </button>
+      </div>
+
+      <!-- Error -->
+      @if (saveError()) {
+        <p class="text-xs text-red-400 mb-2">{{ saveError() }}</p>
+      }
+
+      <!-- Chat Model -->
+      <div class="mb-4">
+        <label class="block text-xs font-medium text-gray-400 mb-1"
+        >Chat (primary conversation)</label>
+        @if (isLoadingModels()) {
+          <div class="text-xs text-gray-500 py-2">Loading models…</div>
+        } @else {
+          <select
+            class="w-full bg-gray-800 border border-gray-600 text-gray-200 text-sm rounded px-2 py-1.5 focus:outline-none focus:border-blue-500"
+            [value]="selectedChatModelId()"
+            (change)="onChatModelChange($event)"
+          >
+            @if (isSelectedChatModelMissing()) {
+              <option [value]="selectedChatModelId()" disabled>
+                {{ selectedChatModelId() }} (not loaded)
+              </option>
+            }
+            @for (model of chatModels(); track model.id) {
+              <option [value]="model.id">{{ model.name }}</option>
+            }
+            @if (chatModels().length === 0) {
+              <option value="" disabled>No models available</option>
+            }
+          </select>
+          <p class="text-xs text-gray-600 mt-1">
+            Models refresh automatically every 15 min.
+          </p>
+        }
+      </div>
+    </section>
+  </div>
+</div>
